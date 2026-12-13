@@ -1,10 +1,6 @@
 # Olist Delivery Performance & Customer Satisfaction Dashboard
 
-**INST427: Advanced SQL Topics in Information and Data Science, Team 2**
-
-Team Members: Karl Lebantino, Anika Kagalavadi, Melat Abera, Thuy-Nhi Tran
-
-A PostgreSQL database and Streamlit dashboard that show where, when and why deliveries on a Brazilian e-commerce marketplace arrive late, and how late deliveries affect customer reviews.
+Team Members (Team 2): Karl Lebantino, Anika Kagalavadi, Melat Abera, Thuy-Nhi Tran
 
 ---
 ## Overview
