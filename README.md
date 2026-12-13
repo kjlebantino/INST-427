@@ -120,6 +120,6 @@ The dashboard opens in your browser at `http://localhost:8501`.
 
 All database access goes through `app/database.py`, which uses **parameterized queries**. User input is passed separately from the SQL text and never inserted into the query string, which prevents SQL injection.
 
-## Data source
+## Works Cited
 
 Kaggle. (2021). *Brazilian e-commerce public dataset by Olist*. www.kaggle.com.https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
