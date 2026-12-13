@@ -45,8 +45,6 @@ The Streamlit app has three pages:
 - **Customer Satisfaction (customer service):** review scores by product category, late vs. on time.
 - **Seller Lookup:** each seller's on-time rate, average review and flag status.
 
-The original Olist data is **read-only** in the app. The one place users can add, update and delete data is the **seller flag** feature: users flag a problem seller with a reason and a note, then update the status as they investigate. Flags are stored in a separate table, so the source data never changes.
-
 ## Database features
 
 - **Schema:** 10 tables from the Olist dataset, with primary keys and foreign keys, plus `seller_flags` and `seller_flags_audit`.
