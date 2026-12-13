@@ -118,7 +118,7 @@ The dashboard opens in your browser at `http://localhost:8501`.
 
 ## Security
 
-All database access goes through `app/database.py`, which uses **parameterized queries**. User input is passed separately from the SQL text and never inserted into the query string, which prevents SQL injection.
+All database access goes through `app/database.py`, which uses parameterized queries. User input is passed separately from the SQL text and never inserted into the query string, which prevents SQL injection.
 
 ## Works Cited
 
