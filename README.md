@@ -122,6 +122,4 @@ All database access goes through `app/database.py`, which uses **parameterized q
 
 ## Data source
 
-Olist. (2018). *Brazilian E-Commerce Public Dataset by Olist* [Data set]. Kaggle. https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
-
-The data is real but anonymized: customer and seller IDs are hashed, and locations are limited to zip code prefixes.
+Kaggle. (2021). *Brazilian e-commerce public dataset by Olist*. www.kaggle.com.https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce
