@@ -238,3 +238,31 @@ ORDER BY units_rank, product_id;
             "category": category,
             "top_n": top_n}
     return pd.read_sql(SQL, engine, params=params)
+
+#Extra credit: late deliveries by customer state, using the delivery_tags array in icp_order_delivery.
+@st.cache_data
+def load_state_late(state, top_n):
+    SQL = text("""
+-- LATE DELIVERIES BY CUSTOMER STATE
+WITH state_delays AS (
+    SELECT zip_codes.state,
+        COUNT(order_key) AS orders,
+        COUNT(*) FILTER (WHERE delivery_tags @> ARRAY['late']) AS late_orders
+    FROM olist.icp_order_delivery
+    JOIN olist.customers ON customers.customer_id = icp_order_delivery.customer_key
+    JOIN olist.zip_codes ON zip_codes.zip_prefix = customers.zip_prefix
+    WHERE state LIKE :state
+    GROUP BY zip_codes.state
+), ranked AS (
+    SELECT *, RANK() OVER (ORDER BY late_orders DESC) AS late_rank
+    FROM state_delays
+)
+SELECT *
+FROM ranked
+WHERE late_rank <= :top_n
+ORDER BY late_rank, state;
+""")
+
+    params = {"state": state,
+            "top_n": top_n}
+    return pd.read_sql(SQL, engine, params=params)
