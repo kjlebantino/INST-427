@@ -47,7 +47,7 @@ The Streamlit app has three pages:
 - **Data cleaning in SQL:** duplicate reviews are resolved by keeping the newest review per order (`ROW_NUMBER`), and missing English category names fall back to the Portuguese name (`COALESCE`).
 - **Automation:** `CHECK` constraints on flag reasons and statuses, plus a trigger that sets `updated_at` automatically.
 - **Audit trail:** a trigger logs every INSERT, UPDATE and DELETE on `seller_flags`, storing the full old and new row as **JSONB** along with the user and timestamp.
-- **Performance tuning:** Query 2 was analyzed with `EXPLAIN ANALYZE`. Indexes slowed it down because it reads nearly every row, while raising `work_mem` to 64 MB kept its sorts in memory and cut execution time from 400.400 ms to 300.290 ms (25.0% faster). An index on `order_items(seller_id)` speeds up single-seller lookups.
+- **Performance tuning:** Query 2 was analyzed with `EXPLAIN ANALYZE`. Indexes slowed it down because it reads nearly every row, while raising `work_mem` to 64 MB kept its sorts in memory and cut execution time from 400.400 ms to 300.290 ms.
 
 ## Repository structure
 
