@@ -1,6 +1,6 @@
 # Olist Delivery Performance & Customer Satisfaction Dashboard
 
-Team Members (Team 2): Karl Lebantino, Anika Kagalavadi, Melat Abera, Thuy-Nhi Tran
+Team Members (Team 2): Karl Lebantino, Anika Kagalavadi, Melat Abera, Elleson Tran
 
 ---
 ## Overview
