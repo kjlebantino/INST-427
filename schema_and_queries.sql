@@ -1,3 +1,172 @@
+/* Elleson Tran's schema_and_queries.sql file */ 
+/* =====================================================
+   PART 2: ADVANCED QUERIES
+   Team 2, Olist delivery performance
+   Uses the olist schema, including olist.order_reviews
+   ===================================================== */
+
+
+/* -----------------------------------------------------
+   QUERY 1: Late deliveries by state (Q1, Q2)
+   For: logistics team
+   Which states have the most late orders, and how far
+   off the estimate are deliveries on average?
+   ----------------------------------------------------- */
+WITH state_delivery AS (
+    SELECT z.state,
+           COUNT(*) AS delivered_orders,
+           SUM(CASE WHEN o.order_delivered_customer_date > o.order_estimated_delivery_date
+                    THEN 1 ELSE 0 END) AS late_orders,
+           ROUND(AVG(o.order_delivered_customer_date::date
+                     - o.order_estimated_delivery_date::date), 1) AS avg_days_vs_estimate
+    FROM olist.orders o
+    JOIN olist.customers c ON c.customer_id = o.customer_id
+    JOIN olist.zip_codes z ON z.zip_prefix = c.zip_prefix
+    WHERE o.order_status = 'delivered'
+      AND o.order_delivered_customer_date IS NOT NULL
+    GROUP BY z.state
+)
+SELECT state,
+       delivered_orders,
+       late_orders,
+       ROUND(100.0 * late_orders / delivered_orders, 2) AS late_pct,
+       avg_days_vs_estimate,  -- negative = early
+       ROUND(100.0 * late_orders / delivered_orders
+             - (SELECT 100.0 * SUM(late_orders) / SUM(delivered_orders)
+                FROM state_delivery), 2) AS pts_vs_national,
+       RANK() OVER (ORDER BY 1.0 * late_orders / delivered_orders DESC) AS late_rank
+FROM state_delivery
+ORDER BY late_rank;
+
+
+/* -----------------------------------------------------
+   QUERY 2: Seller reliability (Q3, Q8)
+   For: both teams (Seller Lookup page / seller flags)
+   Which sellers are usually late, and which are on time
+   but still get bad reviews?
+   ----------------------------------------------------- */
+WITH latest_review AS (
+    -- some orders have more than one review, keep the newest
+    SELECT order_id, review_score,
+           ROW_NUMBER() OVER (PARTITION BY order_id
+                              ORDER BY review_creation_date DESC) AS rn
+    FROM olist.order_reviews
+),
+seller_orders AS (
+    SELECT DISTINCT oi.seller_id, o.order_id,
+           (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,
+           lr.review_score
+    FROM olist.order_items oi
+    JOIN olist.orders o ON o.order_id = oi.order_id
+    LEFT JOIN latest_review lr ON lr.order_id = o.order_id AND lr.rn = 1
+    WHERE o.order_status = 'delivered'
+      AND o.order_delivered_customer_date IS NOT NULL
+),
+seller_stats AS (
+    SELECT seller_id,
+           COUNT(*) AS total_deliveries,
+           ROUND(100.0 * SUM(CASE WHEN is_late THEN 1 ELSE 0 END) / COUNT(*), 2) AS late_pct,
+           ROUND(AVG(review_score), 2) AS avg_review
+    FROM seller_orders
+    GROUP BY seller_id
+    HAVING COUNT(*) >= 30
+)
+SELECT seller_id,
+       total_deliveries,
+       late_pct,
+       avg_review,
+       RANK() OVER (ORDER BY late_pct DESC) AS late_rank,
+       CASE
+           WHEN late_pct >= 2 * (SELECT 100.0 * AVG(CASE WHEN is_late THEN 1 ELSE 0 END)
+                                 FROM seller_orders)
+               THEN 'Consistently late'
+           WHEN late_pct <= 10
+                AND avg_review < (SELECT AVG(review_score) FROM seller_orders)
+               THEN 'On time but low reviews'
+           ELSE 'OK'
+       END AS seller_flag
+FROM seller_stats
+ORDER BY late_pct DESC;
+
+
+/* -----------------------------------------------------
+   QUERY 3: Late deliveries by month (Q9)
+   For: logistics team
+   Which months do late deliveries peak?
+   The recursive CTE makes a row for every month so
+   months with no orders still show up as 0.
+   ----------------------------------------------------- */
+WITH RECURSIVE months AS (
+    SELECT DATE_TRUNC('month', MIN(order_purchase_timestamp))::date AS month,
+           DATE_TRUNC('month', MAX(order_purchase_timestamp))::date AS last_month
+    FROM olist.orders
+    UNION ALL
+    SELECT (month + INTERVAL '1 month')::date, last_month
+    FROM months
+    WHERE month < last_month
+),
+monthly AS (
+    SELECT DATE_TRUNC('month', order_purchase_timestamp)::date AS month,
+           COUNT(*) AS delivered_orders,
+           SUM(CASE WHEN order_delivered_customer_date > order_estimated_delivery_date
+                    THEN 1 ELSE 0 END) AS late_orders
+    FROM olist.orders
+    WHERE order_status = 'delivered'
+      AND order_delivered_customer_date IS NOT NULL
+    GROUP BY 1
+)
+SELECT TO_CHAR(m.month, 'YYYY-MM') AS month,
+       COALESCE(mo.delivered_orders, 0) AS delivered_orders,
+       COALESCE(mo.late_orders, 0) AS late_orders,
+       ROUND(100.0 * mo.late_orders / mo.delivered_orders, 2) AS late_pct,
+       COALESCE(mo.late_orders, 0)
+         - LAG(COALESCE(mo.late_orders, 0)) OVER (ORDER BY m.month) AS change_vs_prev_month,
+       SUM(COALESCE(mo.late_orders, 0)) OVER (ORDER BY m.month) AS running_late_total,
+       RANK() OVER (ORDER BY COALESCE(mo.late_orders, 0) DESC) AS late_rank
+FROM months m
+LEFT JOIN monthly mo ON mo.month = m.month
+ORDER BY m.month;
+
+
+/* -----------------------------------------------------
+   QUERY 4: Reviews for late vs on-time orders by
+   product category (Q5, Q6)
+   For: customer service team
+   Does being late hurt reviews, and which categories
+   get the most negative reviews?
+   ----------------------------------------------------- */
+WITH latest_review AS (
+    SELECT order_id, review_score,
+           ROW_NUMBER() OVER (PARTITION BY order_id
+                              ORDER BY review_creation_date DESC) AS rn
+    FROM olist.order_reviews
+),
+order_category AS (
+    SELECT DISTINCT o.order_id,
+           -- some categories have no English name
+           COALESCE(pc.product_category_name_english, p.product_category_name, 'unknown') AS category,
+           (o.order_delivered_customer_date > o.order_estimated_delivery_date) AS is_late,
+           lr.review_score
+    FROM olist.orders o
+    JOIN olist.order_items oi ON oi.order_id = o.order_id
+    JOIN olist.products p ON p.product_id = oi.product_id
+    LEFT JOIN olist.product_categories pc ON pc.product_category_name = p.product_category_name
+    JOIN latest_review lr ON lr.order_id = o.order_id AND lr.rn = 1
+    WHERE o.order_status = 'delivered'
+      AND o.order_delivered_customer_date IS NOT NULL
+)
+SELECT category,
+       COUNT(*) AS reviewed_orders,
+       ROUND(AVG(review_score) FILTER (WHERE NOT is_late), 2) AS avg_review_on_time,
+       ROUND(AVG(review_score) FILTER (WHERE is_late), 2) AS avg_review_late,
+       ROUND(100.0 * SUM(CASE WHEN review_score <= 2 THEN 1 ELSE 0 END) / COUNT(*), 2) AS negative_pct,
+       DENSE_RANK() OVER (ORDER BY 1.0 * SUM(CASE WHEN review_score <= 2 THEN 1 ELSE 0 END)
+                          / COUNT(*) DESC) AS negative_rank
+FROM order_category
+GROUP BY category
+HAVING COUNT(*) >= 50
+ORDER BY negative_rank;
+
 /* Karl's schema_and_queries.sql file */ 
 /* Karl Lebantino */
 WITH product_sales AS(
